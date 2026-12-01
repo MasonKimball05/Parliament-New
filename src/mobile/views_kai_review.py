@@ -54,8 +54,6 @@ attachment and uploaded answers are site paths, streamed by its Kai-gated file
 views. None of the Kai pages has ``@require_page_enabled``; each page's pledge
 restriction applies. Nothing here may be cached on the phone.
 """
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -527,13 +525,7 @@ def _case_form(action, body):
     elif action == 'update_accused':
         accused_id = body.get('accused_id')
         fields['accused_id'] = '' if accused_id in (None, '') else str(accused_id)
-        email = _text(body, 'accused_email', label='Email', max_length=254).strip()
-        if email:
-            try:
-                validate_email(email)
-            except ValidationError:
-                raise BadRequest('Enter a valid email address.', code='invalid_input')
-        fields['accused_email'] = email
+        # Installed apps still post `accused_email`. It's dropped, never applied.
     elif action == 'notify_accused':
         fields['accused_notification_message'] = _text(body, 'accused_notification_message', label='Message')
     elif action in ('approve_closure', 'deny_closure'):

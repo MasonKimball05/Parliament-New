@@ -2103,20 +2103,16 @@ Notified at: {notify_time}
             notes.error('No report selected.')
 
     elif action == 'update_accused':
-        # Update or set the accused person
+        # Update or set the accused person. Only who it is: a posted email is
+        # ignored, because a member's address is their login and password-reset
+        # email. Members change their own; officers use Manage Members.
         accused_id = data.get('accused_id', '').strip()
-        accused_email = data.get('accused_email', '').strip()
 
         if accused_id:
             try:
                 accused_user = ParliamentUser.objects.get(user_id=accused_id)
                 old_targeted = report.targeted_to
                 report.targeted_to = accused_user
-
-                # Update email if provided and different
-                if accused_email and accused_email != accused_user.email:
-                    accused_user.email = accused_email
-                    accused_user.save(update_fields=['email'])
 
                 report.save(update_fields=['targeted_to'])
 

@@ -37,8 +37,10 @@ class EventMoreSettingsTests(_Base):
         self.assertIn('weekly', [t['value'] for t in body['recurrence_types']])
 
     def test_create_a_weekly_series(self):
-        r = self.create(recurrence_type='weekly', recurrence_days=[self.when.weekday()],
-                        recurrence_end_date=(self.when + timedelta(weeks=3)).date().isoformat())
+        # The chapter's day, as the series uses: in UTC it's already tomorrow by evening.
+        local = timezone.localtime(self.when, timezone.get_default_timezone())
+        r = self.create(recurrence_type='weekly', recurrence_days=[local.weekday()],
+                        recurrence_end_date=(local + timedelta(weeks=3)).date().isoformat())
         self.assertEqual(r.status_code, 201, r.content)
         self.assertGreaterEqual(r.json()['occurrences'], 2)
         root = Event.objects.get(pk=r.json()['event']['id'])

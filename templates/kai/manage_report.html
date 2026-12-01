@@ -346,11 +346,12 @@
                     <div>
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         Email Address
-                        <span class="text-xs text-gray-500 dark:text-gray-400">(update if needed)</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">(on their account)</span>
                       </label>
-                      <input type="email" name="accused_email" id="accusedEmail"
+                      <input type="email" id="accusedEmail" readonly
+                             aria-label="Email address on their account"
                              value="{% if report.targeted_to %}{{ report.targeted_to.email|default:'' }}{% endif %}"
-                             placeholder="Enter or update email address..."
+                             placeholder="No email on file"
                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm">
                     </div>
                   </div>
@@ -889,7 +890,7 @@
   updateDeliberationSections();
   deliberationOutcome.addEventListener('change', updateDeliberationSections);
 
-  // Auto-fill email when accused person is selected
+  // Show the selected member's email (read-only; it isn't posted)
   const accusedSelect = document.getElementById('accusedSelect');
   const accusedEmail = document.getElementById('accusedEmail');
 

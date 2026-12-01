@@ -378,9 +378,6 @@ class CaseActionTests(_Base):
         self.assertError(self.post(self.chair, f'kai/review/{c.id}/',
                                    {'action': 'notify_accused', 'accused_notification_message': ''}),
                          400, 'invalid_input')
-        self.assertError(self.post(self.chair, f'kai/review/{c.id}/',
-                                   {'action': 'update_accused', 'accused_id': self.accused.pk,
-                                    'accused_email': 'not-an-email'}), 400, 'invalid_input')
 
     def test_deliberation_emails_only_the_accused(self):
         c = self.case()
