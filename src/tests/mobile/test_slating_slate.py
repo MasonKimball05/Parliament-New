@@ -323,6 +323,7 @@ class WriteInTests(_SlateBase):
         r = self.call('post', self.path, {'position_id': self.vp.id, 'member_id': self.voter2.user_id},
                       user=self.manager)
         self.assertEqual(self.err(r), (409, 'position_filled'))
+        SlatingPeriod.objects.filter(pk=self.period.pk).update(status='deliberation')    # not while a round is open
         r = self.call('post', self.path + 'remove/', {'candidate_id': self.c_vp.id}, user=self.manager)
         self.assertEqual(r.json()['message'], f'{self.manager.name} removed from VP.')
         self.assertFalse(SlateCandidate.objects.filter(id=self.c_vp.id).exists())

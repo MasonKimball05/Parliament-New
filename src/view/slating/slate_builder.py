@@ -15,6 +15,7 @@ shows it as a message and redirects where it always did.
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
 from django.utils import timezone
 from django.http import Http404, JsonResponse
 from src.models import (
@@ -611,12 +612,36 @@ def add_write_in(period, user, position_id, member_id):
 
 
 def delete_write_in(period, candidate_id):
-    """Remove a write-in candidate. Returns the message."""
-    candidate = get_object_or_404(SlateCandidate, id=candidate_id, slate__period=period, write_in_member__isnull=False)
+    """
+    Remove a write-in candidate. Returns the message.
 
-    name = candidate.write_in_member.name
-    position_title = candidate.position.title
-    candidate.delete()
+    12-01-26: deleting the candidate cascades their votes, and nothing stopped
+    it with votes cast, or after voting closed or results were published. Now
+    only while write-ins are allowed, not while members are voting on the
+    position (``swap_refusal``), and never once anyone has voted on them,
+    online or on paper, in any round. Ballots are written under the period
+    lock, so none can come in between the check and the delete.
+    """
+    from src.slating_rounds import lock_period
+    with transaction.atomic():
+        lock_period(period)
+        candidate = get_object_or_404(
+            SlateCandidate, id=candidate_id, slate__period=period, write_in_member__isnull=False)
+        name = candidate.write_in_member.name
+        position_title = candidate.position.title
+
+        if period.status not in WRITE_IN_STATUSES:
+            raise SlateError('not_allowed', 'Write-ins can only be removed during deliberation or voting.', 409)
+        if candidate.votes.exists() or candidate.paper_ballots.exists():
+            raise SlateError(
+                'has_votes',
+                f"{name} can't be removed from {position_title}: votes have been cast on them, "
+                'and removing them would delete those votes.', 409)
+        refusal = swap_refusal(period, candidate.position)
+        if refusal:
+            raise SlateError('round_open', refusal, 409)
+
+        candidate.delete()
 
     return f'{name} removed from {position_title}.'
 
@@ -651,7 +676,13 @@ def remove_write_in(request, period_id):
         return redirect('slating_period_setup', period_id=period_id)
 
     period = get_object_or_404(SlatingPeriod, id=period_id)
-    messages.success(request, delete_write_in(period, request.POST.get('candidate_id')))
+    try:
+        message = delete_write_in(period, request.POST.get('candidate_id'))
+    except SlateError as e:
+        messages.error(request, str(e))
+        return redirect('slating_period_setup', period_id=period_id)
+
+    messages.success(request, message)
     return redirect('slating_period_setup', period_id=period_id)
 
 

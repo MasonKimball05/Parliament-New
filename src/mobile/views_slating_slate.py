@@ -360,7 +360,10 @@ class SlateWriteInRemoveView(_SlatingBase):
         period = _committee_period(request, period_id)
         data = _form_data(request)
         _ids(data, 'candidate_id')
-        message = delete_write_in(period, data.get('candidate_id'))
+        try:
+            message = delete_write_in(period, data.get('candidate_id'))
+        except SlateError as e:
+            raise _refused(e)
         return Response({**_write_in_payload(period, request.user), 'message': message})
 
 
