@@ -38,7 +38,7 @@ class ServerErrorTests(TestCase):
         # On a real SQLite deployment settings.py makes NAME a Path (BASE_DIR / ...);
         # the test database's NAME is a string, so supply the Path the bug needs.
         # The debug API's admin-v2 gate is tested in test_debug_api_gate.py.
-        with mock.patch.dict(connection.settings_dict, {'NAME': Path('/tmp/db.sqlite3')}), \
+        with mock.patch.dict(connection.settings_dict, {'NAME': Path('db.sqlite3')}), \
                 mock.patch('src.view.admin_v2.admin_v2_fully_authenticated', return_value=True):
             r = c.get('/api/debug/database/')
         self.assertEqual(r.status_code, 200)
