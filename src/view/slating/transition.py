@@ -24,6 +24,7 @@ from src.models import (
     SlatingPeriod, Slate, ParliamentUser, Role,
     SlatingPosition, SlatingActivity
 )
+from src.committee_reset import committees_of, leaving, people, reset_committees
 from src.decorators import admin_required
 from src.models.users import member_defer
 
@@ -251,6 +252,9 @@ def transition_officers(request, period_id):
                     request,
                     f'Officer transition complete: {added_count} roles added, {removed_count} removed.'
                 )
+            if outcome.get('committees'):
+                messages.info(request, 'Cleared for their new officers: ' + ', '.join(
+                    f'{c["committee"].strip()} ({c["people"]})' for c in outcome['committees']) + '.')
             return redirect('slating_results', period_id=period.id)
 
         elif action == 'cancel_scheduled':
@@ -263,6 +267,11 @@ def transition_officers(request, period_id):
 
     # GET: Build the transition form data
     transition_data = transition_rows(period, auto_assignments)
+    committees_by_role = defaultdict(list)
+    for c in committees_of({row['role'].pk for row in transition_data if row['role']}):
+        committees_by_role[c.role_id].append(c.name.strip())
+    for row in transition_data:
+        row['committees'] = committees_by_role[row['role'].pk] if row['role'] else []
 
     context = {
         'period': period,
@@ -291,7 +300,10 @@ def transition_members(auto_assignments=None):
 
 
 def planned_role_changes(period, transition_data):
-    """[{position, role, new, removed: [names]}] — what executing ``transition_data`` would do."""
+    """
+    [{position, role, new, removed: [names], already, committees: [(name, people
+    leaving)]}] — what executing ``transition_data`` would do.
+    """
     positions = {str(p.id): p for p in period.positions.filter(is_active=True).select_related('role')}
     out = []
     for pid, member_id in transition_data.items():
@@ -303,8 +315,13 @@ def planned_role_changes(period, transition_data):
         if position.role_id:
             removed = list(ParliamentUser.objects.filter(roles=position.role).exclude(pk=new.pk)
                            .values_list('name', flat=True))
+        already = bool(position.role_id and new.roles.filter(pk=position.role_id).exists())
+        committees = []
+        if position.role_id and (removed or not already):
+            counts = [(c.name, people(leaving(c, [new.pk]))) for c in committees_of([position.role_id])]
+            committees = [(name, n) for name, n in counts if n]
         out.append({'position': position, 'role': position.role, 'new': new, 'removed': removed,
-                    'already': bool(position.role_id and new.roles.filter(pk=position.role_id).exists())})
+                    'already': already, 'committees': committees})
     return out
 
 
@@ -341,7 +358,9 @@ def execute_transition(period, transition_data, performed_by=None):
         'added': [],
         'removed': [],
         'errors': [],
+        'committees': [],
     }
+    changed_roles = set()
 
     positions = {str(p.id): p for p in period.positions.filter(is_active=True).select_related('role')}
 
@@ -366,6 +385,7 @@ def execute_transition(period, transition_data, performed_by=None):
         current_holders = ParliamentUser.objects.filter(roles=role).exclude(pk=new_officer.pk)
         for holder in current_holders:
             holder.roles.remove(role)
+            changed_roles.add(role.pk)
             results['removed'].append({
                 'user': holder.name,
                 'user_id': holder.user_id,
@@ -376,12 +396,17 @@ def execute_transition(period, transition_data, performed_by=None):
         # Add role to new officer (if they don't already have it)
         if not new_officer.roles.filter(pk=role.pk).exists():
             new_officer.roles.add(role)
+            changed_roles.add(role.pk)
             results['added'].append({
                 'user': new_officer.name,
                 'user_id': new_officer.user_id,
                 'role': role.name,
                 'position': position.title,
             })
+
+    # A role that changed hands: its committees start empty for the new officer.
+    # Re-elected officers keep theirs.
+    results['committees'] = reset_committees(changed_roles, performed_by, reason=period.name)
 
     # Mark transition as completed
     period.officer_transition_completed = True

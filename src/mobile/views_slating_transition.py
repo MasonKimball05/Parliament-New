@@ -13,10 +13,11 @@ it), then run now or scheduled.
     show its picks) or ``done``. Refused (403 ``forbidden`` /
     409 ``not_published``) as the web page refuses.
 ``POST`` ``{action: "preview", assignments: {position id: user id}}``
-    ``{changes: [{position, role, new, removed: [names], already}]}``.
+    ``{changes: [{position, role, new, removed: [names], already,
+    committees: [{name, leaving}]}]}`` (the committees the change empties).
 ``POST`` ``{action: "confirm", assignments, effective_at?: ISO datetime}``
     ``{outcome: "scheduled", scheduled_at}`` or
-    ``{outcome: "done", added, removed, errors}``.
+    ``{outcome: "done", added, removed, errors, committees}``.
 ``POST`` ``{action: "cancel_scheduled"}``  ``{ok: true}``.
 """
 from django.shortcuts import get_object_or_404
@@ -101,6 +102,7 @@ class SlatingTransitionView(_SlatingBase):
                 'new': c['new'].name,
                 'removed': c['removed'],
                 'already': c['already'],
+                'committees': [{'name': name.strip(), 'leaving': n} for name, n in c['committees']],
             } for c in planned_role_changes(period, transition_data)]})
 
         effective_at = None
@@ -121,4 +123,4 @@ class SlatingTransitionView(_SlatingBase):
         if outcome['outcome'] == 'scheduled':
             return Response({'outcome': 'scheduled', 'scheduled_at': _iso(outcome['at'])})
         return Response({'outcome': 'done', 'added': outcome['added'], 'removed': outcome['removed'],
-                         'errors': outcome['errors']})
+                         'errors': outcome['errors'], 'committees': outcome.get('committees', [])})

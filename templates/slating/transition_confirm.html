@@ -126,6 +126,11 @@
                                 Current: {{ item.current_holder.name }}
                             </p>
                             {% endif %}
+                            {% if item.committees %}
+                            <p class="text-xs text-gray-400 dark:text-gray-500">
+                                Cleared for a new officer: {{ item.committees|join:", " }}
+                            </p>
+                            {% endif %}
                         </div>
 
                         <!-- Arrow -->
@@ -231,6 +236,8 @@
                     <h3 class="text-sm font-medium text-red-800 dark:text-red-200" id="warningText">{% if scheduled_local %}This will schedule the role transfer for the specified date{% else %}This action will immediately transfer roles{% endif %}</h3>
                     <p class="mt-1 text-sm text-red-700 dark:text-red-300">
                         The selected members will receive their new officer roles and current holders will have those roles removed.
+                        Where an officer is new, their committee's members, chairs and voting members are removed so they can choose their own.
+                        Advisors stay, and so do the committees of re-elected officers.
                     </p>
                 </div>
             </div>
