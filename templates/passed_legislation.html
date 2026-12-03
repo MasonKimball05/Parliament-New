@@ -262,7 +262,9 @@
 
                 <!-- Vote Statistics Grid (Initially hidden) -->
                 <div id="voting-details-{{ legislation.legislation.id }}" class="hidden mb-6">
-                    {% if legislation.vote_mode == "plurality" %}
+                    {% if legislation.counts_hidden %}
+                        <p class="text-sm text-gray-500 dark:text-gray-400">This is an anonymous vote. {{ legislation.ballots_cast }} ballot{{ legislation.ballots_cast|pluralize }} cast so far. The counts for each choice appear when voting closes.</p>
+                    {% elif legislation.vote_mode == "plurality" %}
                         <!-- Plurality: show each option with its vote count -->
                         <div class="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-lg p-4 mb-4">
                             <h4 class="text-sm font-semibold text-purple-900 dark:text-purple-200 mb-3 flex items-center gap-2">

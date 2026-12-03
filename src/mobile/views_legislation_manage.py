@@ -279,7 +279,9 @@ def _managed_bill(leg, user, turnout=None):
         'voting_starts_at': _iso(leg.get_voting_start_time()),
         'voting_ends_at': _iso(leg.voting_ends_at),
         # The author's live tally (the vote page's vote_data), counts only.
-        'tally': _tally_rows(leg, tally) if tally else None,
+        # An open anonymous vote's choices stay hidden until it closes (12-02-26).
+        'tally': _tally_rows(leg, tally) if tally and not tally.get('hidden') else None,
+        'tally_hidden': bool(tally and tally.get('hidden')),
         'total_votes': tally['total'] if tally else None,
         # Chairs and officers: ballots cast vs voting members present, and who
         # hasn't voted yet (names only, so anonymous ballots stay anonymous).

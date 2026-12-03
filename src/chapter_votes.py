@@ -64,9 +64,30 @@ def can_manage_tracker(user):
 
 # ── Tallies ─────────────────────────────────────────────────────────────────
 
+def counts_hidden(legislation):
+    """
+    12-02-26: an anonymous vote's per-choice counts stay hidden until voting
+    closes, everywhere they're shown (the vote page, the Legislation Tracker,
+    the app). Officers see who hasn't voted yet (``turnout``), so a live count
+    beside that list pairs each name that leaves it with the choice that went
+    up. The number of ballots cast is still shown.
+    """
+    return bool(legislation.anonymous_vote and not legislation.voting_closed)
+
+
 def owner_tally(legislation):
-    """The vote page's live tally for the uploader (``vote_data`` / ``vote_tally``)."""
+    """
+    The vote page's live tally for the uploader (``vote_data`` / ``vote_tally``).
+
+    12-02-26: an anonymous vote that is still open gets the ballot count only,
+    ``{'total': n, 'hidden': True}``. Officers see who hasn't voted yet
+    (``turnout``), so per-choice counts beside that list let the author pair
+    each name that leaves it with the choice that went up. The counts appear
+    once voting closes.
+    """
     from src.models import Vote
+    if counts_hidden(legislation):
+        return {'total': Vote.objects.filter(legislation=legislation).count(), 'hidden': True}
     choice_counts = {
         row['vote_choice']: row['n']
         for row in Vote.objects.filter(legislation=legislation)

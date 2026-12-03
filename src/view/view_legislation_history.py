@@ -4,6 +4,7 @@ from django.core.paginator import Paginator
 from django.urls import reverse
 from django.db.models import Count, Q
 from django.db.models import Prefetch
+from src import chapter_votes
 from src.models.users import member_defer
 from ..forms import LegislationDraftForm
 from ..models import (
@@ -163,8 +164,17 @@ def history_rows(legislation_list):
         if leg.historical_abstain_votes is not None:
             abstain = leg.historical_abstain_votes
 
+        # 12-02-26: an open anonymous vote's choices stay hidden until it
+        # closes (chapter_votes.counts_hidden); the page only shows results
+        # for closed votes, but the app's feed sends this row as it is.
+        hidden = chapter_votes.counts_hidden(leg)
+        if hidden:
+            total_votes = sum(counts.values())
+            yes = no = abstain = 0
+            counts = {}
         total_non_abstain = yes + no
-        total_votes = yes + no + abstain
+        if not hidden:
+            total_votes = yes + no + abstain
 
         # v3.29.18: this used to call `leg.set_passed(counts=counts)` here on
         # every GET. `counts` is the raw real-Vote-row aggregate captured
@@ -197,7 +207,8 @@ def history_rows(legislation_list):
         if leg.vote_mode == 'plurality' and leg.plurality_options:
             # v3.17.1: read from the shared aggregate rather than one COUNT per option.
             vote_breakdown = {option: counts.get(option, 0) for option in leg.plurality_options}
-            winner = max(vote_breakdown, key=vote_breakdown.get) if vote_breakdown else None
+            winner = (max(vote_breakdown, key=vote_breakdown.get)
+                      if vote_breakdown and not hidden else None)
 
         elif leg.vote_mode == 'piecewise':
             required_yes = (
@@ -227,6 +238,7 @@ def history_rows(legislation_list):
             'vote_mode': leg.vote_mode,
             'vote_breakdown': vote_breakdown,
             'winner': winner,
+            'counts_hidden': hidden,
             'passed': leg.passed,
             'voting_closed': leg.voting_closed,
             'is_active': leg.is_available() and not leg.voting_closed,

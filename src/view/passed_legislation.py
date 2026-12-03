@@ -394,6 +394,13 @@ def legislation_page(queryset, status_filter, page_number):
             else:
                 continue
 
+        # 12-02-26: an open anonymous vote's counts stay hidden until it closes
+        # (chapter_votes.counts_hidden). The row keeps its shape, with zeros.
+        hidden = chapter_votes.counts_hidden(leg)
+        if hidden:
+            yes = no = abstain = 0
+            total_non_abstain = 0
+
         vote_passed = False
         yes_pct = 0
 
@@ -416,8 +423,10 @@ def legislation_page(queryset, status_filter, page_number):
             # v3.17.3: read from the page-wide tally built above (was one
             # GROUP BY per plurality bill).
             raw_map = plurality_tally.get(leg.pk, {})
-            vote_breakdown = {option: raw_map.get(option, 0) for option in leg.plurality_options}
-            winner = max(vote_breakdown, key=vote_breakdown.get) if vote_breakdown else None
+            vote_breakdown = {option: 0 if hidden else raw_map.get(option, 0)
+                              for option in leg.plurality_options}
+            winner = (max(vote_breakdown, key=vote_breakdown.get)
+                      if vote_breakdown and not hidden else None)
         else:
             vote_breakdown = {'yes': yes, 'no': no, 'abstain': abstain}
             winner = None
@@ -459,6 +468,8 @@ def legislation_page(queryset, status_filter, page_number):
             'detail_url': reverse('passed_legislation_detail', kwargs={'pk': leg.id}),
             'vote_breakdown': vote_breakdown,
             'winner': winner,
+            'counts_hidden': hidden,
+            'ballots_cast': leg.total_count,
         })
 
         # v3.17.3: was logger.info with an f-string listing every attendee by

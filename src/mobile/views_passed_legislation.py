@@ -117,6 +117,8 @@ def _bill(item, user, now):
         'voting_closed': leg.voting_closed,
         'vote_passed': item['vote_passed'],
         'on_ballot': _on_ballot(leg, now),
+        # 12-02-26: an open anonymous vote's counts are zeros until it closes.
+        'counts_hidden': item['counts_hidden'],
         'tally': {
             'yes': item['yes'],
             'no': item['no'],

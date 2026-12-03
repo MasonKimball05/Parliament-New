@@ -603,7 +603,15 @@
                             <span class="text-xs text-gray-400 dark:text-gray-500" data-tally-updated></span>
                         </div>
 
-                        {% if leg.vote_mode == "plurality" %}
+                        {% if data.hidden %}
+                        <div class="flex items-center gap-4">
+                            <div class="text-center bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-100 dark:border-gray-700">
+                                <div class="text-xl font-bold text-gray-900 dark:text-gray-100" data-tally-field="total">{{ data.total }}</div>
+                                <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Ballots</div>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">This is an anonymous vote. The counts for each choice appear when voting closes.</p>
+                        </div>
+                        {% elif leg.vote_mode == "plurality" %}
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {% for option, count in data.items %}
                             {% if option != "total" %}
